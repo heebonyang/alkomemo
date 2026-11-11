@@ -782,7 +782,8 @@ function renderRail() {
   pane.replaceChildren(...[entry].filter(Boolean), ...items.map((n) => {
     const on = !S.panel && S.open && S.open.scope === scope && S.open.id === n.id;
     const parts = [
-      el("span", { class: "item-title" + (titleOf(n) ? "" : " untitled"), text: titleOf(n) || "제목 없음" }),
+      el("span", { class: "item-title" + (titleOf(n) ? "" : " untitled") },
+        n.pinned ? el("span", { class: "pin", title: "상단 고정", "aria-label": "상단 고정" }, svg(PIN_ICON)) : null, titleOf(n) || "제목 없음"),
       el("span", { class: "item-snip", text: [(n.images || []).length ? `사진 ${n.images.length}장` : "", snippetOf(n)].filter(Boolean).join(" · ") }),
     ];
     if (S.select) {
@@ -883,9 +884,22 @@ function swipeable(row, item, id) {
 /* ---------- 노트 정렬: 최근 수정순 / 만든 날짜순 (이 브라우저에 기억) ---------- */
 const SORTS = { updated: "최근 수정순", created: "만든 날짜순" };
 S.sort = (() => { try { return SORTS[localStorage.getItem("alko.sort")] ? localStorage.getItem("alko.sort") : "updated"; } catch { return "updated"; } })();
+// 상단 고정한 노트가 늘 맨 위 (고정한 것끼리도 같은 정렬 기준)
 function sortNotes(list) {
   const key = S.sort === "created" ? "createdAt" : "updatedAt";
-  return [...list].sort((a, b) => (b[key] || 0) - (a[key] || 0));
+  return [...list].sort((a, b) => (!!b.pinned - !!a.pinned) || (b[key] || 0) - (a[key] || 0));
+}
+const PIN_ICON = '<path d="M7.5 3.5h5l-.6 4.2 2.6 2.8H5.5l2.6-2.8z"/><path d="M10 10.5v6"/>';
+// 상단 고정 / 해제: 노트에 pinned 만 바꿈 (수정 시각은 그대로라 '최근 수정순'이 흔들리지 않음)
+function togglePin() {
+  const n = openNoteData();
+  if (!n) return;
+  const { scope, id } = S.open;
+  n.pinned = !n.pinned;
+  renderRail();
+  showToast(n.pinned ? "맨 위에 고정했어요" : "고정을 풀었어요");
+  if (S.draft && S.draft.id === id) return; // 아직 저장 전인 새 노트는 처음 저장할 때 같이 저장됨
+  queue(() => updateDoc(docIn(notesCol(scope), id), { pinned: n.pinned }).catch((e) => setBanner(errText(e, "고정에"))));
 }
 function toggleSortMenu(force) {
   const menu = $("#sortMenu"), btn = $("#sortBtn");
@@ -1643,6 +1657,7 @@ function toggleNoteMenu(force, page = "main") {
       onclick: (e) => { e.stopPropagation(); toggleNoteMenu(false); deleteOpen(); } }); // 휴지통으로 가고 '되돌리기'가 뜸
     menu.replaceChildren(
       item({ onclick: (e) => { e.stopPropagation(); toggleNoteMenu(true, "move"); } }, "다른 노트북으로 옮기기"),
+      item({ onclick: () => { toggleNoteMenu(false); togglePin(); } }, (openNoteData() || {}).pinned ? "고정 해제" : "상단 고정"),
       item({ onclick: () => { toggleNoteMenu(false); $("#imgInput").click(); } }, "사진 첨부"),
       item({ onclick: () => { toggleNoteMenu(false); exportOpenNote(); } }, "텍스트 파일로 내보내기"),
       el("div", { class: "menu-sep" }),

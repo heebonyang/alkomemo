@@ -264,6 +264,8 @@ main .view-head { border-bottom: 0; background: linear-gradient(var(--line), var
 .item:first-child { border-top: 0; }
 .item-title { font-size: var(--fs-md); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-title.untitled { color: var(--muted); }
+.item-title .pin { display: inline-block; vertical-align: -2px; margin-right: 4px; color: var(--scope); }
+.item-title .pin svg { width: 14px; height: 14px; transform: rotate(35deg); }
 .item:hover .item-title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .item.on .item-title { color: var(--scope); }
 .item.on .item-title::before {
