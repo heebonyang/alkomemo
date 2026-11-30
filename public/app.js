@@ -109,6 +109,7 @@ function toggleAcctMenu(force) {
     MODE !== "claude" && nickForm(),
     el("div", { class: "acct-status" }, el("span", { class: "acct-on" }), how),
     el("div", { class: "acct-meta", text: `노트북 ${books}개` + (shared ? ` · 공유 ${shared}개` : "") }),
+    el("div", { class: "acct-meta", title: "내가 볼 수 있는 노트북 기준 (휴지통 포함)", text: usageText() }),
     el("div", { class: "menu-sep" }),
     el("button", { type: "button", class: "menu-item", role: "menuitem", onclick: () => { toggleAcctMenu(false); openTrash(true); } },
       svg('<path d="M4 6h12M8 6V4.5h4V6M6 6l.7 10h6.6L14 6"/>'), "휴지통", trashedNotes().length ? el("small", { text: `${trashedNotes().length}개` }) : null),
@@ -1675,7 +1676,7 @@ async function moveOpen(target) {
   const n = (S.notes[scope] || []).find((x) => x.id === id) || {};
   const now = Date.now();
   const data = {
-    ...currentTitle(), body: $("#noteBody").value, images: n.images || [],
+    ...currentTitle(), body: $("#noteBody").value, images: n.images || [], imageSizes: n.imageSizes || {}, pinned: !!n.pinned,
     createdBy: n.createdBy || S.uid, createdAt: n.createdAt || now, updatedBy: S.uid, updatedAt: now,
   };
   clearTimeout(S.saveTimer);
@@ -1713,6 +1714,31 @@ async function moveOpen(target) {
   });
 }
 
+/* ---------- 사용량: 내가 볼 수 있는 노트북의 노트·사진 (휴지통 포함) ---------- */
+const FREE_BYTES = 1024 ** 3; // 무료 요금제 1GB
+const EST_IMG = 250 * 1024;   // 크기를 아직 모르는 예전 사진은 평균 250KB 로 어림
+function usage() {
+  let notes = 0, photos = 0, bytes = 0, guessed = 0;
+  const scopes = orderedTabs().map((t) => t.id);
+  for (const sc of scopes) for (const n of [...(S.notes[sc] || []), ...(S.trash[sc] || [])]) {
+    if (S.draft && S.draft.id === n.id) continue;
+    notes++;
+    bytes += new Blob([(n.title || "") + (n.body || "")]).size + 300; // 글 + 기록 정보 어림
+    for (const iid of n.images || []) {
+      photos++;
+      const sz = n.imageSizes && n.imageSizes[iid];
+      if (sz) bytes += sz; else { bytes += EST_IMG; guessed++; }
+    }
+  }
+  return { notes, photos, bytes, guessed };
+}
+function fmtBytes(b) { return b >= 1024 ** 3 ? (b / 1024 ** 3).toFixed(2) + "GB" : b >= 1024 ** 2 ? (b / 1024 ** 2).toFixed(1) + "MB" : Math.max(1, Math.round(b / 1024)) + "KB"; }
+function usageText() {
+  const u = usage();
+  const pct = u.bytes / FREE_BYTES * 100;
+  return `노트 ${u.notes}개 · 사진 ${u.photos}장 · ${u.guessed ? "약 " : ""}${fmtBytes(u.bytes)} (무료 1GB 중 ${pct < 0.1 ? "0.1% 미만" : pct.toFixed(1) + "%"})`;
+}
+
 /* ---------- 사진 첨부 ----------
    사진은 노트 아래 images 에 한 장씩 저장(…/notes/<노트>/images/<사진>, 규칙은 노트와 같음).
    노트 문서에는 사진 id 순서만(images: [...]). 노트를 열 때만 불러와서 읽기 횟수를 아낌.
@@ -1744,22 +1770,23 @@ async function addImages(files) {
   const n = openNoteData();
   if (!n) return;
   setStatus(`사진 올리는 중… (${list.length}장)`);
-  const added = [];
+  const added = [], sizes = {};
   for (const f of list) {
     try {
       const img = await shrinkImage(f);
       const ref = docIn(imagesCol(scope, id));
       imgCache.set(ref.id, img.data);
       await queue(() => setDoc(ref, { ...img, createdAt: Date.now(), createdBy: S.uid }));
-      added.push(ref.id);
+      added.push(ref.id); sizes[ref.id] = img.data.length;
     } catch (e) { setBanner(e.code === "too-big" ? `‘${f.name}’ 는 너무 커서 올리지 못했어요.` : errText(e, "사진 올리기에")); }
   }
   if (!added.length) { setStatus(""); return; }
   const images = [...(n.images || []), ...added];
-  n.images = images;
+  const imageSizes = { ...(n.imageSizes || {}), ...sizes };
+  n.images = images; n.imageSizes = imageSizes;
   renderImages(scope, n);
-  if (S.draft && S.draft.id === id) { S.draft.note.images = images; S.dirty = true; flushSave(); }
-  else queue(() => updateDoc(docIn(notesCol(scope), id), { images, updatedAt: Date.now(), updatedBy: S.uid }).catch((e) => setBanner(errText(e, "사진 저장에"))));
+  if (S.draft && S.draft.id === id) { S.draft.note.images = images; S.draft.note.imageSizes = imageSizes; S.dirty = true; flushSave(); }
+  else queue(() => updateDoc(docIn(notesCol(scope), id), { images, imageSizes, updatedAt: Date.now(), updatedBy: S.uid }).catch((e) => setBanner(errText(e, "사진 저장에"))));
   setStatus("저장됨 · " + fmtClock.format(Date.now()));
   renderRail();
 }
@@ -1775,6 +1802,11 @@ function renderImages(scope, n) {
       if (!d.exists) { btn.remove(); return; }
       imgCache.set(iid, d.data.data);
       btn.classList.remove("loading"); btn.replaceChildren(el("img", { src: d.data.data, alt: "" }));
+      // 예전에 올린 사진은 크기 기록이 없어서, 불러온 김에 노트에 적어 둠 (사용량 계산용)
+      if (!(n.imageSizes && n.imageSizes[iid])) {
+        n.imageSizes = { ...(n.imageSizes || {}), [iid]: d.data.data.length };
+        if (!(S.draft && S.draft.id === n.id)) queue(() => updateDoc(docIn(notesCol(scope), n.id), { imageSizes: n.imageSizes }).catch(() => {}));
+      }
     }).catch(() => {});
     return btn;
   }));
@@ -1796,9 +1828,10 @@ function removeImage(scope, nid, iid) {
   const n = (S.notes[scope] || []).find((x) => x.id === nid);
   if (!n) return;
   n.images = (n.images || []).filter((x) => x !== iid);
+  if (n.imageSizes) { n.imageSizes = { ...n.imageSizes }; delete n.imageSizes[iid]; }
   if (S.open && S.open.id === nid) renderImages(scope, n);
   renderRail();
-  queue(() => updateDoc(docIn(notesCol(scope), nid), { images: n.images, updatedAt: Date.now(), updatedBy: S.uid }).catch((e) => setBanner(errText(e, "사진 삭제에"))));
+  queue(() => updateDoc(docIn(notesCol(scope), nid), { images: n.images, imageSizes: n.imageSizes || {}, updatedAt: Date.now(), updatedBy: S.uid }).catch((e) => setBanner(errText(e, "사진 삭제에"))));
   queue(() => deleteDoc(docIn(imagesCol(scope, nid), iid)).catch(() => {}));
   imgCache.delete(iid);
 }
