@@ -29,7 +29,7 @@ const S = {
   tab: null, uid: null, email: null, myName: "", names: {},
   spaces: [], spacesLoaded: false, nextTab: null, migrated: false,
   notes: {}, trash: {}, projects: {}, pending: {}, loaded: {}, memberInfo: {}, myNick: "",
-  notices: {}, seen: {}, seenLoaded: false, draft: null, retries: {}, loadFailed: {},
+  notices: {}, seen: {}, seenLoaded: false, draft: null, retries: {}, loadFailed: {}, photoView: false,
   activity: [], activityIds: new Set(), knownMembers: {}, bellOpenedFrom: 0,
   trashView: false, swiped: null, swipeEnd: 0, purged: {},
   invites: [], spaceSubs: {},
@@ -111,6 +111,8 @@ function toggleAcctMenu(force) {
     el("div", { class: "acct-meta", text: `노트북 ${books}개` + (shared ? ` · 공유 ${shared}개` : "") }),
     el("div", { class: "acct-meta", title: "내가 볼 수 있는 노트북 기준 (휴지통 포함)", text: usageText() }),
     el("div", { class: "menu-sep" }),
+    el("button", { type: "button", class: "menu-item", role: "menuitem", onclick: () => { toggleAcctMenu(false); openPhotos(true); } },
+      svg('<rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.5" cy="8.5" r="1.5"/><path d="m4 15 4.5-4.5 3 3 2-2 3.5 3.5"/>'), "사진 모아보기", allPhotos().length ? el("small", { text: `${allPhotos().length}장` }) : null),
     el("button", { type: "button", class: "menu-item", role: "menuitem", onclick: () => { toggleAcctMenu(false); openTrash(true); } },
       svg('<path d="M4 6h12M8 6V4.5h4V6M6 6l.7 10h6.6L14 6"/>'), "휴지통", trashedNotes().length ? el("small", { text: `${trashedNotes().length}개` }) : null),
     MODE !== "claude" && el("button", { type: "button", class: "menu-item", role: "menuitem",
@@ -223,7 +225,7 @@ function teardown() {
   Object.values(S.spaceSubs).forEach((list) => list.forEach((u) => u()));
   Object.assign(S, {
     unsubs: [], spaceSubs: {}, uid: null, email: null, names: {}, spaces: [], spacesLoaded: false, tab: null, nextTab: null,
-    notes: {}, trash: {}, projects: {}, pending: {}, loaded: {}, memberInfo: {}, myNick: "", notices: {}, seen: {}, seenLoaded: false, draft: null, retries: {}, loadFailed: {}, activity: [], activityIds: new Set(), knownMembers: {}, invites: [], open: null, dirty: false, trashView: false, swiped: null, purged: {},
+    notes: {}, trash: {}, projects: {}, pending: {}, loaded: {}, memberInfo: {}, myNick: "", notices: {}, seen: {}, seenLoaded: false, draft: null, retries: {}, loadFailed: {}, photoView: false, activity: [], activityIds: new Set(), knownMembers: {}, invites: [], open: null, dirty: false, trashView: false, swiped: null, purged: {},
     panel: null, editProject: null, migrated: false, tabChosen: false, tabOrder: [], hidePrivate: false, drag: null, restore: null, restoreReady: false, composing: false,
   });
 }
@@ -406,7 +408,7 @@ function onNotes(scope, list, snap) {
     if (!n && !snap.metadata.fromCache && !S.writes) closeEditor();
     else if (n && !S.dirty && !S.writes && !S.composing) syncEditor(n);
   }
-  if (S.tab === scope || S.trashView) renderRail();
+  if (S.tab === scope || special()) renderRail();
   reopenLast();
 }
 
@@ -582,7 +584,7 @@ function moveOffTab(id) {
   if (S.open && S.open.scope === id) { clearTimeout(S.saveTimer); S.dirty = false; S.open = null; }
   flushSave();
   S.tab = neighborTab(id);
-  S.panel = null; S.open = null; S.board = false; S.trashView = false; S.editProject = null; S.tabChosen = true;
+  S.panel = null; S.open = null; S.board = false; S.trashView = false; S.photoView = false; S.editProject = null; S.tabChosen = true;
   closeSearch(); endSelect();
   $("#app").dataset.view = "list";
   renderAll(); if (isSpace(S.tab)) renderProjects();
@@ -592,7 +594,7 @@ function renderTabs() {
   if (S.drag && S.drag.active) { S.drag.stale = true; return; } // 끌고 있는 중엔 다시 그리지 않음
   S.shownTabIds = orderedTabs().map((t) => t.id);
   $("#tabs").replaceChildren(
-    ...orderedTabs().map((t) => el("button", { class: "tab " + scopeClass(t.id), role: "tab", "data-id": t.id, "aria-selected": String(t.id === S.tab && !S.trashView),
+    ...orderedTabs().map((t) => el("button", { class: "tab " + scopeClass(t.id), role: "tab", "data-id": t.id, "aria-selected": String(t.id === S.tab && !special()),
       title: "끌어서 순서 바꾸기 (Alt + ←/→)",
       onclick: (e) => { if (S.drag && S.drag.justDropped) { e.preventDefault(); return; } switchTab(t.id); },
       onpointerdown: (e) => dragStart(e, t.id),
@@ -606,8 +608,8 @@ function renderTabs() {
   $("#tabFixed").replaceChildren(...[
     el("button", { class: "icon-btn tab-add", id: "tabAdd", "aria-label": "새 노트북 만들기", title: "새 노트북 만들기", "aria-haspopup": "dialog", "aria-expanded": String(!$("#newMenu").hidden), "aria-controls": "newMenu",
       onclick: (e) => { e.stopPropagation(); toggleNewMenu(); } }, svg('<path d="M10 4v12M4 10h12"/>')),
-    S.tab && el("button", { class: "icon-btn nb-gear", "aria-label": `‘${gearName}’ 노트북 설정`, title: "노트북 설정", "aria-expanded": String(!S.trashView && S.panel === S.tab),
-      onclick: () => { if (S.trashView) S.trashView = false; else if (S.panel === S.tab) return closePanel(); openPanel(S.tab); } }, gearIcon()),
+    S.tab && el("button", { class: "icon-btn nb-gear", "aria-label": `‘${gearName}’ 노트북 설정`, title: "노트북 설정", "aria-expanded": String(!special() && S.panel === S.tab),
+      onclick: () => { if (special()) { S.trashView = false; S.photoView = false; } else if (S.panel === S.tab) return closePanel(); openPanel(S.tab); } }, gearIcon()),
   ].filter(Boolean));
 }
 
@@ -724,16 +726,18 @@ function renderView() {
   const board = projectsOn(S.tab) && S.board;
   $("#projView").hidden = panel || hasOpen || !board;
   $("#emptyView").hidden = panel || hasOpen || board;
-  $("#newBtnEmpty").hidden = S.trashView || !S.tab; // 휴지통 화면 · 노트북이 없을 때는 새 노트 없음
-  $("#emptyText").textContent = S.trashView ? "지운 노트는 휴지통에서 되살리거나 완전히 지울 수 있어요." : !S.tab ? "" : "목록에서 노트를 열거나 + 로 새 노트를 만드세요.";
+  $("#newBtnEmpty").hidden = special() || !S.tab; // 휴지통·사진 모아보기 · 노트북이 없을 때는 새 노트 없음
+  $("#emptyText").textContent = S.trashView ? "지운 노트는 휴지통에서 되살리거나 완전히 지울 수 있어요."
+    : S.photoView ? "사진을 누르면 크게 보고, 그 사진이 있는 노트로 갈 수 있어요."
+    : !S.tab ? "" : "목록에서 노트를 열거나 + 로 새 노트를 만드세요.";
 
 }
 
 function switchTab(tab) {
-  if (tab === S.tab && !S.panel && !S.trashView) return;
+  if (tab === S.tab && !S.panel && !special()) return;
   flushSave();
   endSelect();
-  S.tab = tab; S.panel = null; S.editProject = null; S.tabChosen = true; S.board = false; S.trashView = false; S.swiped = null;
+  S.tab = tab; S.panel = null; S.editProject = null; S.tabChosen = true; S.board = false; S.trashView = false; S.photoView = false; S.swiped = null;
   closeSearch();
   $("#app").dataset.view = "list";
   renderTabs(); renderView(); renderRail();
@@ -745,8 +749,9 @@ function renderRail() {
   // 노트북이 하나도 없으면 새로 만들어 보라는 안내
   $("#app").dataset.empty = S.tab ? "" : "1";
   if (!S.tab) {
-    $("#listTools").hidden = true; $("#trashBar").hidden = !S.trashView;
+    $("#listTools").hidden = true; $("#trashBar").hidden = !special();
     if (S.trashView) { renderTrash(); return; }
+    if (S.photoView) { renderPhotos(); return; }
     pane.replaceChildren(noBooksHint());
     return;
   }
@@ -759,9 +764,10 @@ function renderRail() {
       : [el("div", { class: "hint", text: "불러오는 중…" })]));
     return;
   }
-  $("#listTools").hidden = S.trashView || !!S.select;
-  $("#trashBar").hidden = !S.trashView;
+  $("#listTools").hidden = special() || !!S.select;
+  $("#trashBar").hidden = !special();
   if (S.trashView) { renderTrash(); return; }
+  if (S.photoView) { renderPhotos(); return; }
   dropDraft();
   const all = sortNotes(S.notes[scope] || []);
   const q = S.q.trim().toLowerCase();
@@ -1599,12 +1605,47 @@ function purgeNotes(scope, ids) {
   renderRail();
   for (const id of ids) queue(() => deleteDoc(docIn(notesCol(scope), id)).catch((e) => setBanner(errText(e, "완전히 지우기에"))));
 }
+// 휴지통·사진 모아보기처럼 노트북 목록 대신 보이는 화면
+const special = () => S.trashView || S.photoView;
 function openTrash(on) {
   if (on) { flushSave(); endSelect(); closeSearch(); S.open = null; S.dirty = false; S.panel = null; S.board = false; }
-  S.trashView = on; S.swiped = null;
+  S.trashView = on; S.photoView = false; S.swiped = null;
   $("#app").dataset.view = "list";
   renderAll();
 }
+/* ---------- 사진 모아보기: 모든 노트북의 사진을 한곳에 (최근 고친 노트 먼저) ---------- */
+function openPhotos(on) {
+  if (on) { flushSave(); endSelect(); closeSearch(); S.open = null; S.dirty = false; S.panel = null; S.board = false; }
+  S.photoView = on; S.trashView = false; S.swiped = null;
+  $("#app").dataset.view = "list";
+  renderAll();
+}
+function allPhotos() {
+  return orderedTabs().flatMap((t) => (S.notes[t.id] || []).filter((n) => (n.images || []).length && !(S.draft && S.draft.id === n.id)).map((n) => ({ n, scope: t.id })))
+    .sort((a, b) => (b.n.updatedAt || 0) - (a.n.updatedAt || 0))
+    .flatMap(({ n, scope }) => n.images.map((iid) => ({ n, scope, iid })));
+}
+// 화면에 들어온 사진만 불러옴 (사진이 많아도 읽기 횟수를 아낌)
+const photoObserver = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+  for (const en of entries) if (en.isIntersecting) { photoObserver.unobserve(en.target); en.target._load(); }
+}, { rootMargin: "200px" }) : null;
+function renderPhotos() {
+  const list = allPhotos();
+  $("#trashBar").replaceChildren(
+    el("span", { class: "trash-title", text: "사진" }),
+    el("span", { class: "trash-count", text: list.length ? `${list.length}장` : "" }),
+    el("span", { class: "grow" }),
+    el("button", { class: "link", text: "닫기", onclick: () => openPhotos(false) }));
+  if (!list.length) { $("#list").replaceChildren(el("div", { class: "hint", text: "아직 첨부한 사진이 없어요." })); return; }
+  $("#list").replaceChildren(el("div", { class: "photo-grid" }, ...list.map(({ n, scope, iid }) => {
+    const btn = el("button", { type: "button", class: "photo-cell", "aria-label": `${titleOf(n) || "제목 없음"}의 사진`, title: titleOf(n) || "제목 없음", onclick: () => openLightbox(scope, n.id, iid) });
+    const show = (src) => btn.replaceChildren(el("img", { src, alt: "", loading: "lazy" }));
+    btn._load = () => getDoc(docIn(imagesCol(scope, n.id), iid)).then((d) => { if (d.exists) { imgCache.set(iid, d.data.data); show(d.data.data); } else btn.remove(); }).catch(() => {});
+    if (imgCache.has(iid)) show(imgCache.get(iid)); else if (photoObserver) photoObserver.observe(btn); else btn._load();
+    return btn;
+  })));
+}
+
 // 휴지통에 보일 노트: 지금 있는 노트북들의 지운 노트, 최근에 지운 순
 function trashedNotes() {
   return orderedTabs().flatMap((t) => (S.trash[t.id] || []).map((n) => ({ ...n, scope: t.id })))
@@ -1765,7 +1806,7 @@ async function shrinkImage(file) {
 async function addImages(files) {
   const list = [...files].filter((f) => f.type.startsWith("image/"));
   if (!list.length) return;
-  if (!S.open) { if (!S.tab || S.trashView) return; createNote(S.tab); }
+  if (!S.open) { if (!S.tab || special()) return; createNote(S.tab); }
   const { scope, id } = S.open;
   const n = openNoteData();
   if (!n) return;
@@ -1820,7 +1861,10 @@ function openLightbox(scope, nid, iid) {
   $("#lbDown").href = src; $("#lbDown").download = `${(n && titleOf(n)) || "사진"}-${(n.images || []).indexOf(iid) + 1}.jpg`.replace(/[\\/:*?"<>|]/g, " ");
   const del = $("#lbDel");
   disarm(del, "삭제");
-  del.onclick = () => arm(del, "한 번 더 누르면 삭제", () => { closeLightbox(); removeImage(scope, nid, iid); });
+  del.onclick = () => arm(del, "한 번 더 누르면 삭제", () => { closeLightbox(); removeImage(scope, nid, iid); if (S.photoView) renderRail(); });
+  const go = $("#lbOpen");
+  go.hidden = !S.photoView; // 사진 모아보기에서 열었을 때만: 그 사진이 있는 노트로
+  go.onclick = () => { closeLightbox(); S.photoView = false; switchTab(scope); S.tab = scope; openNote(scope, nid); };
   lb.hidden = false;
 }
 function closeLightbox() { $("#lightbox").hidden = true; $("#lbImg").src = ""; }
@@ -1848,7 +1892,7 @@ $("#imgInput").addEventListener("change", (e) => { addImages(e.target.files); e.
 for (const id of ["#editorView", "#emptyView"]) {
   const v = $(id);
   const hasFiles = (e) => [...(e.dataTransfer && e.dataTransfer.types) || []].includes("Files");
-  v.addEventListener("dragover", (e) => { if (!hasFiles(e) || !S.tab || S.trashView) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; v.classList.add("dropping"); });
+  v.addEventListener("dragover", (e) => { if (!hasFiles(e) || !S.tab || special()) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; v.classList.add("dropping"); });
   v.addEventListener("dragleave", (e) => { if (!v.contains(e.relatedTarget)) v.classList.remove("dropping"); });
   v.addEventListener("drop", (e) => { if (!hasFiles(e)) return; e.preventDefault(); v.classList.remove("dropping"); addImages(e.dataTransfer.files); });
 }
@@ -2110,7 +2154,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
   if (!window.matchMedia("(min-width: 761px)").matches) return;
   if (e.target.closest("textarea, select, [contenteditable], input:not(#search), .menu, [role=separator]")) return;
-  if (!S.tab || S.trashView || S.select || S.panel || document.querySelector(".menu:not([hidden])") || !$("#lightbox").hidden) return;
+  if (!S.tab || special() || S.select || S.panel || document.querySelector(".menu:not([hidden])") || !$("#lightbox").hidden) return;
   const list = visibleNotes().filter((n) => !(S.draft && S.draft.id === n.id && !(S.open && S.open.id === n.id)));
   if (!list.length) return;
   e.preventDefault();

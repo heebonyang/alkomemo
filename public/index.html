@@ -356,6 +356,11 @@ main .col { max-width: var(--col-w, 720px); margin: 0; padding-right: 24px; }
 .lb-btn { height: 36px; padding: 0 16px; border-radius: 18px; background: rgb(255 255 255 / .14); color: #fff; font-size: var(--fs-sm); font-weight: 600; display: inline-flex; align-items: center; text-decoration: none; }
 .lb-btn:hover { background: rgb(255 255 255 / .24); }
 .lb-btn.danger.armed { background: var(--danger); }
+/* 사진 모아보기: 목록 자리에 3칸 정사각형 격자 */
+.photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 12px 0; }
+.photo-cell { aspect-ratio: 1; padding: 0; border-radius: 4px; overflow: hidden; background: var(--faint); }
+.photo-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-cell:hover img { opacity: .88; }
 
 /* ---------- 프로젝트 ---------- */
 .proj { display: grid; grid-template-columns: 20px 56px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line); }
@@ -505,6 +510,7 @@ main .col { max-width: var(--col-w, 720px); margin: 0; padding-right: 24px; }
 <div class="lightbox" id="lightbox" role="dialog" aria-label="사진 크게 보기" hidden>
   <img id="lbImg" alt="">
   <div class="lb-bar">
+    <button class="lb-btn" id="lbOpen" type="button" hidden>노트 열기</button>
     <a class="lb-btn" id="lbDown" download>내려받기</a>
     <button class="lb-btn danger" id="lbDel" type="button">삭제</button>
     <button class="lb-btn" id="lbClose" type="button">닫기</button>
