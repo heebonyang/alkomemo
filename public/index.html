@@ -343,7 +343,11 @@ main .col { max-width: var(--col-w, 720px); margin: 0; padding-right: 24px; }
   .note-images .thumb img { width: auto; max-width: 100%; height: 100%; object-fit: contain; }
 }
 .note-images .thumb.loading { display: grid; place-items: center; font-size: var(--fs-xs); color: var(--muted); }
-@media (max-width: 760px) { .note-images .thumb { width: 84px; height: 84px; } }
+/* 휴대폰: 사진을 높이 150px 로, 원래 비율 그대로 (잘리지 않게) */
+@media (max-width: 760px) {
+  .note-images .thumb { width: auto; height: 150px; min-width: 100px; max-width: 100%; }
+  .note-images .thumb img { width: auto; max-width: 100%; height: 100%; object-fit: contain; }
+}
 /* 사진을 끌어다 놓는 중 */
 #editorView.dropping .view-body, #emptyView.dropping .view-body { outline: 2px dashed var(--scope); outline-offset: -12px; border-radius: 12px; background: var(--scope-soft); }
 .lightbox { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; }
