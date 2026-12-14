@@ -1734,8 +1734,11 @@ function toggleNoteMenu(force, page = "main") {
     const del = item({ class: "menu-item danger", text: "삭제",
       onclick: (e) => { e.stopPropagation(); toggleNoteMenu(false); deleteOpen(); } }); // 휴지통으로 가고 '되돌리기'가 뜸
     menu.replaceChildren(
+      // 가장 자주 쓰는 '옮기기'는 맨 위에 아이콘과 함께 (다른 항목은 글자만)
+      item({ class: "menu-item menu-main", onclick: (e) => { e.stopPropagation(); toggleNoteMenu(true, "move"); } },
+        svg('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3l1.5 1.5h6.5A1.5 1.5 0 0 1 17 8v6.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z"/><path d="M8 11h5M11 9l2 2-2 2"/>'), el("span", { text: "다른 노트북으로 옮기기" })),
+      el("div", { class: "menu-sep" }),
       item({ onclick: (e) => { e.stopPropagation(); toggleNoteMenu(true, "info"); } }, "노트 정보"),
-      item({ onclick: (e) => { e.stopPropagation(); toggleNoteMenu(true, "move"); } }, "다른 노트북으로 옮기기"),
       item({ onclick: () => { toggleNoteMenu(false); togglePin(); } }, (openNoteData() || {}).pinned ? "고정 해제" : "상단 고정"),
       item({ onclick: () => { toggleNoteMenu(false); $("#imgInput").click(); } }, "사진 첨부"),
       item({ onclick: () => { toggleNoteMenu(false); exportOpenNote(); } }, "텍스트 파일로 내보내기"),
