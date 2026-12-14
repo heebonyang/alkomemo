@@ -603,6 +603,7 @@ function renderTabs() {
   // 고른 노트북이 바뀌면 그 탭이 보이도록 탭 줄을 넘겨 줌 (휴대폰처럼 좁을 때)
   const picked = $("#tabs .tab[aria-selected='true']");
   if (picked && S.shownTab !== S.tab) { S.shownTab = S.tab; picked.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+  updateTabHints();
   // 노트북 줄 오른쪽 끝에 고정: [+ 새 노트북] [⚙ 노트북 설정]  (휴지통은 계정 창 안에)
   const gearName = S.tab === "private" ? "노트" : spaceName(S.tab);
   $("#tabFixed").replaceChildren(...[
@@ -613,6 +614,23 @@ function renderTabs() {
   ].filter(Boolean));
 }
 
+
+// 노트북 탭이 넘쳐 가려진 쪽이 있으면 표시 (흐림 + 화살표)
+function updateTabHints() {
+  const t = $("#tabs"), w = $("#tabsWrap");
+  w.classList.toggle("more-l", t.scrollLeft > 2);
+  w.classList.toggle("more-r", t.scrollLeft + t.clientWidth < t.scrollWidth - 2);
+}
+$("#tabs").addEventListener("scroll", updateTabHints, { passive: true });
+window.addEventListener("resize", updateTabHints);
+$("#tabsLeft").addEventListener("click", () => $("#tabs").scrollBy({ left: -$("#tabs").clientWidth * 0.7, behavior: "smooth" }));
+$("#tabsRight").addEventListener("click", () => $("#tabs").scrollBy({ left: $("#tabs").clientWidth * 0.7, behavior: "smooth" }));
+// PC: 마우스 휠(위아래)로도 탭 줄을 옆으로 넘김
+$("#tabs").addEventListener("wheel", (e) => {
+  const t = e.currentTarget;
+  if (t.scrollWidth <= t.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  t.scrollLeft += e.deltaY; e.preventDefault();
+}, { passive: false });
 
 /* ---------- 노트북 순서 바꾸기 (끌어서 놓기) ---------- */
 // 마우스는 조금 움직이면 바로, 터치는 꾹 누른 뒤(0.35초) 끌기 시작. 그냥 밀면 탭 줄이 스크롤됨
@@ -2262,6 +2280,7 @@ function syncHeaderEdge() {
   mark.hidden = false; mark.style.left = x - left + "px";
   rule.hidden = false; rule.style.width = x - left + "px"; top.classList.add("edged");
   main.style.setProperty("--main-edge", Math.max(0, x - main.getBoundingClientRect().left) + "px");
+  updateTabHints();
 }
 window.addEventListener("resize", syncHeaderEdge);
 initResizer({ handle: "#railResize", cssVar: "--rail-w", def: 300, min: 220, key: "alko.railWidth",

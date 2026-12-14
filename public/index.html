@@ -112,6 +112,18 @@ svg { display: block; }
 .dev { font-weight: 500; font-size: var(--fs-xs); color: var(--muted); background: var(--faint); border-radius: 4px; padding: 0 6px; line-height: 20px; }
 .nb-row { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 12px; }
 .tabs { display: flex; gap: 28px; min-width: 0; }
+/* 노트북이 많아 가려진 쪽이 있으면 그 끝을 흐리게 하고 작은 화살표로 알려 줌 */
+.tabs-wrap { position: relative; display: flex; min-width: 0; flex: 0 1 auto; }
+.tabs-wrap .tabs { flex: 1; }
+.tabs-wrap.more-r .tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
+.tabs-wrap.more-l .tabs { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); }
+.tabs-wrap.more-l.more-r .tabs { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+.tabs-more { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 24px; height: 24px; border-radius: 50%; display: none; place-items: center; color: var(--muted); background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+.tabs-more svg { width: 14px; height: 14px; }
+.tabs-more:hover { color: var(--ink); }
+.tabs-more.left { left: 0; }
+.tabs-more.right { right: 0; }
+.tabs-wrap.more-l .tabs-more.left, .tabs-wrap.more-r .tabs-more.right { display: grid; }
 .tab { position: relative; display: flex; align-items: center; font-size: var(--fs-md); color: var(--muted); }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); font-weight: 600; }
@@ -495,7 +507,11 @@ main .col { max-width: var(--col-w, 720px); margin: 0; padding-right: 24px; }
   <span class="head-rule" id="headRule" hidden></span>
   <div class="brand">알코 노트 <small>ALKO NOTE</small> <span class="dev" id="devBadge" hidden>dev</span></div>
   <div class="nb-row">
-    <nav class="tabs" id="tabs" role="tablist" aria-label="노트북"></nav>
+    <div class="tabs-wrap" id="tabsWrap">
+      <button class="tabs-more left" id="tabsLeft" type="button" aria-label="왼쪽에 노트북 더 있음" tabindex="-1"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l-5 5 5 5"/></svg></button>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="노트북"></nav>
+      <button class="tabs-more right" id="tabsRight" type="button" aria-label="오른쪽에 노트북 더 있음" tabindex="-1"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg></button>
+    </div>
     <div class="tab-fixed" id="tabFixed"></div>
   </div>
   <div class="me" id="me"></div>
