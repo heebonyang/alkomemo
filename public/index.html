@@ -215,6 +215,11 @@ main .view-head { border-bottom: 0; background: linear-gradient(var(--line), var
 .note-menu .menu-item.danger:hover, .note-menu .menu-item.danger:focus-visible { background: var(--faint); }
 .note-menu .menu-item.danger.armed { font-weight: 600; }
 .note-menu .menu-item .dot { margin: 0 2px; }
+.note-menu:has(.note-info) { width: 300px; }
+.note-info { display: flex; flex-direction: column; gap: 10px; padding: 6px 10px 10px; }
+.info-row { display: flex; flex-direction: column; gap: 2px; }
+.info-label { font-size: var(--fs-xs); color: var(--muted); }
+.info-value { font-size: var(--fs-sm); color: var(--ink); }
 .more-btn { margin-right: -9px; }
 /* 새 노트 + : 데스크톱은 오른쪽 노트 칸 윗줄(⋯ 옆), 휴대폰은 목록 화면에 노트 칸이 안 보이므로 목록 위에 그대로 */
 @media (min-width: 761px) { .list-bar #newBtn { display: none; } }

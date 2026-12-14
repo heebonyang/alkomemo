@@ -21,6 +21,7 @@ function el(tag, props = {}, ...kids) {
 const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 const fmtStamp = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+const fmtFull = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" });
 const fmtClock = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
 const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
 
@@ -1703,7 +1704,24 @@ function toggleNoteMenu(force, page = "main") {
   btn.setAttribute("aria-expanded", String(open));
   if (!open || !S.open) { menu.hidden = true; return; }
   const item = (props, ...kids) => el("button", { type: "button", class: "menu-item", role: "menuitem", ...props }, ...kids);
-  if (page === "move") {
+  if (page === "info") {
+    // 노트 정보: 처음 만든 때와 마지막으로 고친 때 (누가 했는지도), 노트북, 글자 수, 사진 수
+    const n = openNoteData() || {};
+    const draft = S.draft && S.draft.id === S.open.id;
+    const shared = S.open.scope !== "private";
+    const by = (uid) => (shared && uid ? ` · ${who(uid)}` : "");
+    const row = (label, value) => el("div", { class: "info-row" }, el("span", { class: "info-label", text: label }), el("span", { class: "info-value", text: value }));
+    menu.replaceChildren(
+      el("div", { class: "menu-label", text: "노트 정보" }),
+      el("div", { class: "note-info" },
+        row("처음 만든 날", draft || !n.createdAt ? "아직 저장 전" : fmtFull.format(n.createdAt) + by(n.createdBy)),
+        row("마지막 수정", draft || !n.updatedAt ? "아직 저장 전" : fmtFull.format(n.updatedAt) + by(n.updatedBy)),
+        row("노트북", S.open.scope === "private" ? "노트" : spaceName(S.open.scope)),
+        row("글자 수", `${[...$("#noteBody").value.replace(/\s/g, "")].length.toLocaleString()}자 (공백 빼고)`),
+        (n.images || []).length ? row("사진", `${n.images.length}장`) : null),
+      el("div", { class: "menu-sep" }),
+      item({ onclick: (e) => { e.stopPropagation(); toggleNoteMenu(true); } }, "← 뒤로"));
+  } else if (page === "move") {
     const targets = orderedTabs().filter((t) => t.id !== S.open.scope);
     menu.replaceChildren(
       el("div", { class: "menu-label", text: "어느 노트북으로 옮길까요?" }),
@@ -1716,6 +1734,7 @@ function toggleNoteMenu(force, page = "main") {
     const del = item({ class: "menu-item danger", text: "삭제",
       onclick: (e) => { e.stopPropagation(); toggleNoteMenu(false); deleteOpen(); } }); // 휴지통으로 가고 '되돌리기'가 뜸
     menu.replaceChildren(
+      item({ onclick: (e) => { e.stopPropagation(); toggleNoteMenu(true, "info"); } }, "노트 정보"),
       item({ onclick: (e) => { e.stopPropagation(); toggleNoteMenu(true, "move"); } }, "다른 노트북으로 옮기기"),
       item({ onclick: () => { toggleNoteMenu(false); togglePin(); } }, (openNoteData() || {}).pinned ? "고정 해제" : "상단 고정"),
       item({ onclick: () => { toggleNoteMenu(false); $("#imgInput").click(); } }, "사진 첨부"),
