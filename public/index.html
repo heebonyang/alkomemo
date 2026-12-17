@@ -194,6 +194,10 @@ svg { display: block; }
 .col-resize:hover::after, .col-resize:focus-visible::after, .col-resize.dragging::after { opacity: 1; }
 .rail-resize:focus-visible, .col-resize:focus-visible { outline: none; }
 .app.resizing { cursor: col-resize; user-select: none; }
+/* 노트 하나만 보는 창 (?note=…) */
+.solo .top, .solo .rail, .solo #colResize, .solo #backBtn, .solo .head-new { display: none !important; }
+.solo .app { grid-template-columns: minmax(0, 1fr); }
+.solo .app main { display: flex !important; }
 .rail-top, .view-head { height: var(--head); flex: none; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 main .view-head { border-bottom: 0; background: linear-gradient(var(--line), var(--line)) left bottom / var(--main-edge, 100%) 1px no-repeat; }
 .new-note { width: var(--h); height: var(--h); flex: none; display: grid; place-items: center; border-radius: var(--r); background: var(--scope); color: var(--on-scope); }

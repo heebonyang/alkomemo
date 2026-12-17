@@ -26,6 +26,9 @@ const fmtClock = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
 
 // 탭(S.tab)과 범위(scope)는 노트북(spaces) id 또는 "private"(기본 노트북 '노트')
+// ?note=노트북/노트 로 열면: 그 노트 하나만 보여 주는 창 (사진 모아보기의 '노트 열기')
+const SOLO = (() => { const v = new URLSearchParams(location.search).get("note"); const i = v ? v.lastIndexOf("/") : -1; return i > 0 ? { tab: v.slice(0, i), note: v.slice(i + 1) } : null; })();
+if (SOLO) document.documentElement.classList.add("solo");
 const S = {
   tab: null, uid: null, email: null, myName: "", names: {},
   spaces: [], spacesLoaded: false, nextTab: null, migrated: false,
@@ -237,6 +240,7 @@ function start(u) {
   S.myName = u.displayName || u.email || "나";
   S.myNick = "";
   try { S.restore = JSON.parse(localStorage.getItem(`alko.last.${u.uid}`)); } catch { S.restore = null; }
+  if (SOLO) { S.restore = { ...SOLO }; $("#emptyText").textContent = "노트를 찾을 수 없어요."; }
   $("#gate").hidden = true;
   $("#shell").hidden = false;
   requestAnimationFrame(syncHeaderEdge);
@@ -383,7 +387,7 @@ const TRASH_DAYS = 30;
 // 새로고침해도 보던 노트북(과 열어 둔 노트)을 그대로: 이 브라우저에 사람별로 기억
 const lastKey = () => `alko.last.${S.uid}`;
 function saveLast() {
-  if (!S.restoreReady || !S.uid || !S.tab) return;
+  if (SOLO || !S.restoreReady || !S.uid || !S.tab) return;
   const note = S.open && S.open.scope === S.tab && !(S.draft && S.draft.id === S.open.id) ? S.open.id : null;
   try { localStorage.setItem(lastKey(), JSON.stringify({ tab: S.tab, note })); } catch {}
 }
@@ -391,7 +395,8 @@ function reopenLast() {
   const r = S.restore;
   if (!r || !r.note || r.tab !== S.tab || !S.loaded[r.tab] || S.open) return;
   S.restore = null;
-  if ((S.notes[r.tab] || []).some((n) => n.id === r.note)) openNote(r.tab, r.note);
+  const n = (S.notes[r.tab] || []).find((x) => x.id === r.note);
+  if (n) { openNote(r.tab, r.note); if (SOLO) document.title = `${titleOf(n) || "제목 없음"} · 알코 노트`; }
 }
 
 function onNotes(scope, list, snap) {
@@ -1980,7 +1985,8 @@ function openLightbox(scope, nid, iid, keep) {
   del.onclick = () => arm(del, "한 번 더 누르면 삭제", () => { closeLightbox(); removeImage(scope, nid, iid); if (S.photoView) renderRail(); });
   const go = $("#lbOpen");
   go.hidden = !S.photoView; // 사진 모아보기에서 열었을 때만: 그 사진이 있는 노트로
-  go.onclick = () => { closeLightbox(); S.photoView = false; switchTab(scope); S.tab = scope; openNote(scope, nid); };
+  // 새 창에 그 노트만 띄움 → 이 창에서는 사진을 이어서 볼 수 있음
+  go.onclick = () => { const w = window.open(`${location.pathname}?note=${encodeURIComponent(scope + "/" + nid)}`, `alko-note-${nid}`, "popup,width=760,height=900"); if (w) w.focus(); };
   lb.hidden = false;
 }
 function closeLightbox() { $("#lightbox").hidden = true; $("#lbImg").src = ""; lbToken++; }
@@ -2269,7 +2275,7 @@ $("#noteTitle").addEventListener("keydown", (e) => { if (e.key === "Enter" && !c
 ["#noteTitle", "#noteBody"].forEach((id) => $(id).addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.defaultPrevented && !composing(e)) { flushSave(); e.target.blur(); } }));
 document.addEventListener("keydown", (e) => {
   if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-  if (!window.matchMedia("(min-width: 761px)").matches) return;
+  if (SOLO || !window.matchMedia("(min-width: 761px)").matches) return;
   if (e.target.closest("textarea, select, [contenteditable], input:not(#search), .menu, [role=separator]")) return;
   if (!S.tab || special() || S.select || S.panel || document.querySelector(".menu:not([hidden])") || !$("#lightbox").hidden) return;
   const list = visibleNotes().filter((n) => !(S.draft && S.draft.id === n.id && !(S.open && S.open.id === n.id)));
@@ -2285,7 +2291,7 @@ document.addEventListener("keydown", (e) => {
 // 데스크톱: ←/→ 로 왼쪽·오른쪽 노트북으로 (끝에서는 멈춤). 같은 조건: 글 쓰는 중·메뉴가 열려 있으면 안 함
 document.addEventListener("keydown", (e) => {
   if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-  if (!window.matchMedia("(min-width: 761px)").matches) return;
+  if (SOLO || !window.matchMedia("(min-width: 761px)").matches) return;
   if (e.target.closest("textarea, select, [contenteditable], input, .menu, [role=separator]")) return;
   if (!S.tab || S.select || document.querySelector(".menu:not([hidden])") || !$("#lightbox").hidden) return;
   const tabs = orderedTabs();
