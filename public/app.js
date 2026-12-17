@@ -778,7 +778,7 @@ function renderRail() {
   }
   const scope = S.tab;
   if (!S.loaded[scope]) {
-    $("#noteCount").textContent = "";
+    $("#nbLabel").replaceChildren();
     pane.replaceChildren(...(S.loadFailed[scope]
       ? [el("div", { class: "hint", text: `이 노트북을 불러오지 못했어요. (${S.loadFailed[scope]})` }),
          el("button", { class: "btn", text: "다시 시도", onclick: () => retrySpace(scope) })]
@@ -796,7 +796,7 @@ function renderRail() {
   const entry = projectsOn(scope) && !S.select ? projectEntry() : null;
   $("#selectBtn").hidden = !all.length;
   const count = all.filter((n) => !(S.draft && S.draft.id === n.id)).length; // 아직 저장 안 된 새 노트는 빼고
-  $("#noteCount").textContent = count ? `노트 ${count}개` : "";
+  renderNbLabel(scope, count);
   $("#sortBtn").hidden = count < 2; // 두 개 이상일 때만 정렬이 의미 있음
   $("#sortBtn").title = `정렬: ${SORTS[S.sort]}`;
   if (S.select) renderSelectBar(items);
@@ -947,6 +947,23 @@ $("#sortBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleSort
 document.addEventListener("click", (e) => { if (!$("#sortMenu").hidden && !e.target.closest("#sortMenu")) toggleSortMenu(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sortMenu").hidden) { toggleSortMenu(false); $("#sortBtn").focus(); } });
 window.addEventListener("resize", () => toggleSortMenu(false));
+
+/* ---------- 목록 위 줄: 노트북 이름 · 노트 개수 · (공유면) 멤버 이니셜 ---------- */
+function initialAvatar(name) {
+  return el("span", { class: "avatar initial", style: "width:20px;height:20px;font-size:10px", text: (name || "?").trim().charAt(0).toUpperCase() });
+}
+function renderNbLabel(scope, count) {
+  const name = scope === "private" ? "노트" : spaceName(scope);
+  const sp = spaceById(scope);
+  const members = sp && (sp.members || []).length > 1 ? sp.members : [];
+  const names = members.map((id) => (id === S.uid ? myLabel() : nameOf(id) || "멤버"));
+  $("#nbLabel").replaceChildren(...[
+    el("span", { class: "nb-name", text: name }),
+    el("span", { class: "nb-count", text: `${count}개` }),
+    members.length && el("button", { type: "button", class: "nb-people " + scopeClass(scope), title: "함께 쓰는 사람: " + names.join(", "), "aria-label": `멤버 ${members.length}명 보기`, onclick: () => openPanel(scope) },
+      ...names.slice(0, 3).map(initialAvatar), members.length > 3 ? el("span", { class: "more", text: `+${members.length - 3}` }) : null),
+  ].filter(Boolean));
+}
 
 /* ---------- 노트 골라서 지우기 ---------- */
 const visibleNotes = () => sortNotes(S.notes[S.tab] || []);

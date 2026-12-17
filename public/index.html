@@ -247,9 +247,17 @@ main .view-head { border-bottom: 0; background: linear-gradient(var(--line), var
 .sort-menu { width: 200px; min-width: 0; }
 .sort-menu .menu-item { justify-content: space-between; }
 .sort-menu .menu-item svg { width: 16px; height: 16px; color: var(--scope); }
-/* 이 노트북의 노트 개수 (휴지통 제외) */
-.list-bar .note-count { order: 1; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; margin-right: 6px; }
-.list-bar .note-count:empty { display: none; }
+/* 목록 위 줄 왼쪽: 노트북 이름 · 노트 개수 (공유 노트북이면 멤버 이니셜) */
+.nb-label { order: -1; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-sm); }
+.nb-label:empty { display: none; }
+.nb-name { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-count { color: var(--muted); white-space: nowrap; font-size: var(--fs-xs); }
+.nb-people { display: flex; align-items: center; padding: 2px; border-radius: 12px; flex: none; }
+.nb-people:hover { background: var(--faint); }
+.nb-people .avatar { box-shadow: 0 0 0 2px var(--bg); }
+.nb-people .avatar + .avatar { margin-left: -6px; }
+.nb-people .more { font-size: 10px; color: var(--muted); margin-left: 4px; }
+@media (max-width: 760px) { .list-bar .nb-label { margin-left: 8px; } }
 .sel-bar { display: flex; align-items: center; gap: 16px; width: 100%; }
 .sel-all span { font-weight: 600; }
 .sel-all input { accent-color: var(--scope); }
@@ -558,8 +566,8 @@ main .col { max-width: var(--col-w, 720px); margin: 0; padding-right: 24px; }
         <button class="link" id="selCancel">취소</button>
       </div>
       <div class="list-bar" id="listTools">
+      <div class="nb-label" id="nbLabel"></div>
       <span class="grow"></span>
-      <span class="note-count" id="noteCount"></span>
         <button class="icon-btn" id="sortBtn" aria-label="정렬" title="정렬" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v12M3.5 13.5 6 16l2.5-2.5M14 16V4M11.5 6.5 14 4l2.5 2.5"/></svg></button>
         <button class="icon-btn" id="selectBtn" aria-label="노트 선택해서 지우기" title="선택"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="5" height="5" rx="1"/><path d="M11.5 6h5M11.5 14h5"/><rect x="3.5" y="11.5" width="5" height="5" rx="1"/><path d="M4.8 14l1.2 1.2 2-2.4"/></svg></button>
         <button class="new-note" id="newBtn" aria-label="새 노트" title="새 노트"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
