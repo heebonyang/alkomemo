@@ -30,12 +30,12 @@ const S = {
   tab: null, uid: null, email: null, myName: "", names: {},
   spaces: [], spacesLoaded: false, nextTab: null, migrated: false,
   notes: {}, trash: {}, projects: {}, pending: {}, loaded: {}, memberInfo: {}, myNick: "",
-  notices: {}, seen: {}, seenLoaded: false, draft: null, retries: {}, loadFailed: {}, photoView: false,
+  notices: {}, seen: {}, seenLoaded: false, draft: null, retries: {}, loadFailed: {}, photoView: false, searchView: false, gq: "",
   activity: [], activityIds: new Set(), knownMembers: {}, bellOpenedFrom: 0,
   trashView: false, swiped: null, swipeEnd: 0, purged: {},
   invites: [], spaceSubs: {},
   open: null, dirty: false, autoTitle: true, composing: false, restore: null, restoreReady: false, writes: 0, chain: Promise.resolve(), saveTimer: null,
-  panel: null, editProject: null, tabChosen: false, q: "", unsubs: [],
+  panel: null, editProject: null, tabChosen: false, unsubs: [],
   tabOrder: [], hidePrivate: false, drag: null, select: null, board: false,
 };
 
@@ -226,7 +226,7 @@ function teardown() {
   Object.values(S.spaceSubs).forEach((list) => list.forEach((u) => u()));
   Object.assign(S, {
     unsubs: [], spaceSubs: {}, uid: null, email: null, names: {}, spaces: [], spacesLoaded: false, tab: null, nextTab: null,
-    notes: {}, trash: {}, projects: {}, pending: {}, loaded: {}, memberInfo: {}, myNick: "", notices: {}, seen: {}, seenLoaded: false, draft: null, retries: {}, loadFailed: {}, photoView: false, activity: [], activityIds: new Set(), knownMembers: {}, invites: [], open: null, dirty: false, trashView: false, swiped: null, purged: {},
+    notes: {}, trash: {}, projects: {}, pending: {}, loaded: {}, memberInfo: {}, myNick: "", notices: {}, seen: {}, seenLoaded: false, draft: null, retries: {}, loadFailed: {}, photoView: false, searchView: false, gq: "", activity: [], activityIds: new Set(), knownMembers: {}, invites: [], open: null, dirty: false, trashView: false, swiped: null, purged: {},
     panel: null, editProject: null, migrated: false, tabChosen: false, tabOrder: [], hidePrivate: false, drag: null, restore: null, restoreReady: false, composing: false,
   });
 }
@@ -585,7 +585,7 @@ function moveOffTab(id) {
   if (S.open && S.open.scope === id) { clearTimeout(S.saveTimer); S.dirty = false; S.open = null; }
   flushSave();
   S.tab = neighborTab(id);
-  S.panel = null; S.open = null; S.board = false; S.trashView = false; S.photoView = false; S.editProject = null; S.tabChosen = true;
+  S.panel = null; S.open = null; S.board = false; S.trashView = false; S.photoView = false; S.searchView = false; S.editProject = null; S.tabChosen = true;
   closeSearch(); endSelect();
   $("#app").dataset.view = "list";
   renderAll(); if (isSpace(S.tab)) renderProjects();
@@ -611,7 +611,7 @@ function renderTabs() {
     el("button", { class: "icon-btn tab-add", id: "tabAdd", "aria-label": "새 노트북 만들기", title: "새 노트북 만들기", "aria-haspopup": "dialog", "aria-expanded": String(!$("#newMenu").hidden), "aria-controls": "newMenu",
       onclick: (e) => { e.stopPropagation(); toggleNewMenu(); } }, svg('<path d="M10 4v12M4 10h12"/>')),
     S.tab && el("button", { class: "icon-btn nb-gear", "aria-label": `‘${gearName}’ 노트북 설정`, title: "노트북 설정", "aria-expanded": String(!special() && S.panel === S.tab),
-      onclick: () => { if (special()) { S.trashView = false; S.photoView = false; } else if (S.panel === S.tab) return closePanel(); openPanel(S.tab); } }, gearIcon()),
+      onclick: () => { if (special()) { S.trashView = false; S.photoView = false; S.searchView = false; } else if (S.panel === S.tab) return closePanel(); openPanel(S.tab); } }, gearIcon()),
   ].filter(Boolean));
 }
 
@@ -748,6 +748,7 @@ function renderView() {
   $("#newBtnEmpty").hidden = special() || !S.tab; // 휴지통·사진 모아보기 · 노트북이 없을 때는 새 노트 없음
   $("#emptyText").textContent = S.trashView ? "지운 노트는 휴지통에서 되살리거나 완전히 지울 수 있어요."
     : S.photoView ? "사진을 누르면 크게 보고, 그 사진이 있는 노트로 갈 수 있어요."
+    : S.searchView ? "검색 결과를 누르면 그 노트가 열려요."
     : !S.tab ? "" : "목록에서 노트를 열거나 + 로 새 노트를 만드세요.";
 
 }
@@ -756,7 +757,7 @@ function switchTab(tab) {
   if (tab === S.tab && !S.panel && !special()) return;
   flushSave();
   endSelect();
-  S.tab = tab; S.panel = null; S.editProject = null; S.tabChosen = true; S.board = false; S.trashView = false; S.photoView = false; S.swiped = null;
+  S.tab = tab; S.panel = null; S.editProject = null; S.tabChosen = true; S.board = false; S.trashView = false; S.photoView = false; S.searchView = false; S.swiped = null;
   closeSearch();
   $("#app").dataset.view = "list";
   renderTabs(); renderView(); renderRail();
@@ -771,6 +772,7 @@ function renderRail() {
     $("#listTools").hidden = true; $("#trashBar").hidden = !special();
     if (S.trashView) { renderTrash(); return; }
     if (S.photoView) { renderPhotos(); return; }
+    if (S.searchView) { renderSearch(); return; }
     pane.replaceChildren(noBooksHint());
     return;
   }
@@ -787,11 +789,11 @@ function renderRail() {
   $("#trashBar").hidden = !special();
   if (S.trashView) { renderTrash(); return; }
   if (S.photoView) { renderPhotos(); return; }
+  if (S.searchView) { renderSearch(); return; }
   dropDraft();
   const all = sortNotes(S.notes[scope] || []);
-  const q = S.q.trim().toLowerCase();
-  const items = q ? all.filter((n) => ((n.title || "") + "\n" + (n.body || "")).toLowerCase().includes(q)) : all;
-  const entry = projectsOn(scope) && !q && !S.select ? projectEntry() : null;
+  const items = all;
+  const entry = projectsOn(scope) && !S.select ? projectEntry() : null;
   $("#selectBtn").hidden = !all.length;
   const count = all.filter((n) => !(S.draft && S.draft.id === n.id)).length; // 아직 저장 안 된 새 노트는 빼고
   $("#noteCount").textContent = count ? `노트 ${count}개` : "";
@@ -803,7 +805,6 @@ function renderRail() {
     pane.replaceChildren(...[entry, el("div", { class: "hint", text: "아직 노트가 없어요. + 를 눌러 시작해 보세요." })].filter(Boolean));
     return;
   }
-  if (!items.length) { pane.replaceChildren(el("div", { class: "hint", text: `‘${S.q}’ 검색 결과가 없어요.` })); return; }
 
   pane.replaceChildren(...[entry].filter(Boolean), ...items.map((n) => {
     const on = !S.panel && S.open && S.open.scope === scope && S.open.id === n.id;
@@ -948,11 +949,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sor
 window.addEventListener("resize", () => toggleSortMenu(false));
 
 /* ---------- 노트 골라서 지우기 ---------- */
-const visibleNotes = () => {
-  const q = S.q.trim().toLowerCase();
-  const all = sortNotes(S.notes[S.tab] || []);
-  return q ? all.filter((n) => ((n.title || "") + "\n" + (n.body || "")).toLowerCase().includes(q)) : all;
-};
+const visibleNotes = () => sortNotes(S.notes[S.tab] || []);
 function startSelect() {
   S.select = new Set();
   $("#listTools").hidden = true;
@@ -995,16 +992,58 @@ async function deletePicked() {
 }
 
 // 돋보기 아이콘을 누르면 검색창이 펼쳐지고, 닫으면 검색어도 지움
+/* ---------- 전체 검색: 모든 노트북의 노트에서 (맨 윗줄 '알코 노트' 옆 돋보기, ⌘/Ctrl+K) ---------- */
 function openSearch() {
-  $("#searchBox").hidden = false;
-  $("#searchBtn").hidden = true;
-  $("#search").focus();
+  flushSave(); endSelect();
+  S.searchView = true; S.trashView = false; S.photoView = false; S.panel = null; S.board = false;
+  $("#app").dataset.view = "list";
+  const input = el("input", { class: "search", id: "gSearch", type: "search", placeholder: "모든 노트에서 검색", "aria-label": "모든 노트에서 검색", autocomplete: "off", value: S.gq });
+  input.addEventListener("input", () => { S.gq = input.value; renderSearch(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); closeSearch(); renderAll(); }
+    if (e.key === "Enter" && !composing(e)) { const first = searchResults()[0]; if (first) openSearchResult(first); }
+  });
+  // 검색창은 한 번만 만들고, 글자를 칠 때는 아래 결과만 다시 그림 (입력 중 커서가 튀지 않게)
+  $("#trashBar").replaceChildren(
+    el("div", { class: "search-box" }, svg('<circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/>'), input),
+    el("button", { class: "link", text: "닫기", onclick: () => { closeSearch(); renderAll(); } }));
+  renderAll();
+  input.focus(); input.select(); // 지난 검색어는 선택해 두어 바로 새로 칠 수 있게
 }
-function closeSearch() {
-  $("#searchBox").hidden = true;
-  $("#searchBtn").hidden = false;
-  $("#selectBtn").hidden = !(S.notes[S.tab] || []).length;
-  if (S.q) { S.q = ""; $("#search").value = ""; renderRail(); }
+// 다른 화면으로 갈 때 검색을 닫음 (그리기는 부르는 쪽에서)
+function closeSearch() { S.searchView = false; }
+function searchResults() {
+  const q = S.gq.trim().toLowerCase();
+  if (!q) return [];
+  return orderedTabs().flatMap((t) => (S.notes[t.id] || [])
+    .filter((n) => !(S.draft && S.draft.id === n.id) && ((n.title || "") + "\n" + (n.body || "")).toLowerCase().includes(q))
+    .map((n) => ({ n, scope: t.id }))).sort((a, b) => (b.n.updatedAt || 0) - (a.n.updatedAt || 0));
+}
+function openSearchResult({ n, scope }) {
+  S.tab = scope; S.tabChosen = true;
+  openNote(scope, n.id);
+}
+// 찾은 글자 앞뒤를 조금 보여 주고, 찾은 부분은 표시
+function matchSnippet(text, q) {
+  const flat = (text || "").replace(/\s+/g, " ");
+  const i = flat.toLowerCase().indexOf(q);
+  if (i < 0) return null;
+  const from = Math.max(0, i - 24), to = Math.min(flat.length, i + q.length + 40);
+  return el("span", { class: "item-snip" }, from > 0 ? "…" : "", flat.slice(from, i), el("mark", { text: flat.slice(i, i + q.length) }), flat.slice(i + q.length, to), to < flat.length ? "…" : "");
+}
+function renderSearch() {
+  const q = S.gq.trim().toLowerCase(), pane = $("#list");
+  if (!q) { pane.replaceChildren(el("div", { class: "hint", text: "모든 노트북의 노트에서 찾아요. 검색어를 입력하세요." })); return; }
+  const list = searchResults();
+  if (!list.length) { pane.replaceChildren(el("div", { class: "hint", text: `‘${S.gq.trim()}’ 검색 결과가 없어요.` })); return; }
+  pane.replaceChildren(el("div", { class: "hint tight search-count", text: `${list.length}개 찾음` }), ...list.map((r) => {
+    const { n, scope } = r;
+    const on = S.open && S.open.scope === scope && S.open.id === n.id;
+    return el("button", { class: "item search-item " + scopeClass(scope) + (on ? " on" : ""), onclick: () => openSearchResult(r) },
+      el("span", { class: "item-title" + (titleOf(n) ? "" : " untitled"), text: titleOf(n) || "제목 없음" }),
+      matchSnippet(n.body, q) || el("span", { class: "item-snip", text: snippetOf(n) }),
+      el("span", { class: "item-meta" }, el("span", { class: "dot" }), " " + (scope === "private" ? "노트" : spaceName(scope))));
+  }));
 }
 
 // 목록 맨 위의 프로젝트 카드: 진행 중 개수 + 가까운 마감 두 개
@@ -1625,17 +1664,17 @@ function purgeNotes(scope, ids) {
   for (const id of ids) queue(() => deleteDoc(docIn(notesCol(scope), id)).catch((e) => setBanner(errText(e, "완전히 지우기에"))));
 }
 // 휴지통·사진 모아보기처럼 노트북 목록 대신 보이는 화면
-const special = () => S.trashView || S.photoView;
+const special = () => S.trashView || S.photoView || S.searchView;
 function openTrash(on) {
   if (on) { flushSave(); endSelect(); closeSearch(); S.open = null; S.dirty = false; S.panel = null; S.board = false; }
-  S.trashView = on; S.photoView = false; S.swiped = null;
+  S.trashView = on; S.photoView = false; S.searchView = false; S.swiped = null;
   $("#app").dataset.view = "list";
   renderAll();
 }
 /* ---------- 사진 모아보기: 모든 노트북의 사진을 한곳에 (최근 고친 노트 먼저) ---------- */
 function openPhotos(on) {
   if (on) { flushSave(); endSelect(); closeSearch(); S.open = null; S.dirty = false; S.panel = null; S.board = false; }
-  S.photoView = on; S.trashView = false; S.swiped = null;
+  S.photoView = on; S.trashView = false; S.searchView = false; S.swiped = null;
   $("#app").dataset.view = "list";
   renderAll();
 }
@@ -1932,7 +1971,7 @@ $("#imgInput").addEventListener("change", (e) => { addImages(e.target.files); e.
 for (const id of ["#editorView", "#emptyView"]) {
   const v = $(id);
   const hasFiles = (e) => [...(e.dataTransfer && e.dataTransfer.types) || []].includes("Files");
-  v.addEventListener("dragover", (e) => { if (!hasFiles(e) || !S.tab || special()) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; v.classList.add("dropping"); });
+  v.addEventListener("dragover", (e) => { if (!hasFiles(e) || !S.tab || (special() && !S.open)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; v.classList.add("dropping"); });
   v.addEventListener("dragleave", (e) => { if (!v.contains(e.relatedTarget)) v.classList.remove("dropping"); });
   v.addEventListener("drop", (e) => { if (!hasFiles(e)) return; e.preventDefault(); v.classList.remove("dropping"); addImages(e.dataTransfer.files); });
 }
@@ -2046,8 +2085,7 @@ function removeProject(p) {
 }
 
 /* ---------- wiring ---------- */
-$("#search").addEventListener("input", (e) => { S.q = e.target.value; renderRail(); });
-$("#searchBtn").addEventListener("click", openSearch);
+$("#gSearchBtn").addEventListener("click", () => (S.searchView ? ($("#gSearch") && $("#gSearch").focus()) : openSearch()));
 $("#selectBtn").addEventListener("click", startSelect);
 $("#selCancel").addEventListener("click", endSelect);
 $("#selAll").addEventListener("change", (e) => {
@@ -2057,8 +2095,6 @@ $("#selAll").addEventListener("change", (e) => {
 });
 $("#selDelete").addEventListener("click", deletePicked);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.select && !e.target.closest("#newMenu")) endSelect(); });
-$("#searchClose").addEventListener("click", closeSearch);
-$("#search").addEventListener("keydown", (e) => { if (e.key === "Escape") closeSearch(); });
 $("#spaceClose").addEventListener("click", closePanel);
 ["#newBtn", "#newBtnEmpty", "#newBtnEditor"].forEach((id) => $(id).addEventListener("click", () => S.tab && createNote(S.tab)));
 document.addEventListener("click", (e) => { if (!$("#newMenu").hidden && !e.target.closest("#newMenu")) toggleNewMenu(false); });
@@ -2235,7 +2271,7 @@ document.addEventListener("keydown", (e) => {
   if (!(e.metaKey || e.ctrlKey)) return;
   const k = e.key.toLowerCase();
   if (k === "s") { e.preventDefault(); flushSave(); }
-  if (k === "k" && !$("#shell").hidden) { e.preventDefault(); $("#app").dataset.view = "list"; openSearch(); }
+  if (k === "k" && !$("#shell").hidden) { e.preventDefault(); openSearch(); }
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushSave(); });
 window.addEventListener("beforeunload", (e) => { if (S.dirty || S.writes) { flushSave(); e.preventDefault(); } });
