@@ -1949,9 +1949,29 @@ function renderImages(scope, n) {
   }));
 }
 
-function openLightbox(scope, nid, iid) {
+// 라이트박스에서 ←→로 넘길 사진 목록: 사진 모아보기면 전체, 아니면 그 노트의 사진
+let lbSeq = [], lbAt = -1, lbToken = 0;
+function lightboxSeq(scope, nid) {
+  if (S.photoView) return allPhotos().map(({ n, scope: sc, iid }) => ({ scope: sc, nid: n.id, iid }));
+  const n = (S.notes[scope] || []).find((x) => x.id === nid);
+  return ((n && n.images) || []).map((iid) => ({ scope, nid, iid }));
+}
+function stepLightbox(d) {
+  if (lbSeq.length < 2 || lbAt < 0) return;
+  const at = (lbAt + d + lbSeq.length) % lbSeq.length, { scope, nid, iid } = lbSeq[at], t = ++lbToken;
+  if (imgCache.has(iid)) return openLightbox(scope, nid, iid, true);
+  getDoc(docIn(imagesCol(scope, nid), iid)).then((x) => {
+    if (t !== lbToken || $("#lightbox").hidden) return;
+    if (x.exists) { imgCache.set(iid, x.data.data); openLightbox(scope, nid, iid, true); }
+    else { lbSeq.splice(at, 1); if (at < lbAt) lbAt--; stepLightbox(d); }
+  }).catch(() => {});
+}
+function openLightbox(scope, nid, iid, keep) {
   const lb = $("#lightbox"), src = imgCache.get(iid);
   if (!src) return;
+  if (!keep) lbSeq = lightboxSeq(scope, nid);
+  lbAt = lbSeq.findIndex((x) => x.iid === iid);
+  $("#lbCount").textContent = lbSeq.length > 1 && lbAt >= 0 ? `${lbAt + 1} / ${lbSeq.length}` : "";
   $("#lbImg").src = src;
   const n = (S.notes[scope] || []).find((x) => x.id === nid);
   $("#lbDown").href = src; $("#lbDown").download = `${(n && titleOf(n)) || "사진"}-${(n.images || []).indexOf(iid) + 1}.jpg`.replace(/[\\/:*?"<>|]/g, " ");
@@ -1963,7 +1983,7 @@ function openLightbox(scope, nid, iid) {
   go.onclick = () => { closeLightbox(); S.photoView = false; switchTab(scope); S.tab = scope; openNote(scope, nid); };
   lb.hidden = false;
 }
-function closeLightbox() { $("#lightbox").hidden = true; $("#lbImg").src = ""; }
+function closeLightbox() { $("#lightbox").hidden = true; $("#lbImg").src = ""; lbToken++; }
 function removeImage(scope, nid, iid) {
   const n = (S.notes[scope] || []).find((x) => x.id === nid);
   if (!n) return;
@@ -1982,7 +2002,11 @@ function deleteImagesOf(scope, n) {
 
 $("#lbClose").addEventListener("click", closeLightbox);
 $("#lightbox").addEventListener("click", (e) => { if (e.target.id === "lightbox" || e.target.id === "lbImg") closeLightbox(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#lightbox").hidden) closeLightbox(); });
+document.addEventListener("keydown", (e) => {
+  if ($("#lightbox").hidden) return;
+  if (e.key === "Escape") closeLightbox();
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); stepLightbox(e.key === "ArrowLeft" ? -1 : 1); }
+});
 $("#imgInput").addEventListener("change", (e) => { addImages(e.target.files); e.target.value = ""; });
 // 데스크톱: 노트 칸에 사진 파일을 끌어다 놓기 (열린 노트가 없으면 새 노트를 만들어 붙임)
 for (const id of ["#editorView", "#emptyView"]) {
